@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workshop Flyer | SilverLink Coaching</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFCF0;
+            color: #1A1A1A;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+        .flyer {
+            background-color: white;
+            width: 8.5in;
+            height: 11in;
+            padding: 3em;
+            box-sizing: border-box;
+            border: 20px solid #2C3E50;
+            display: flex;
+            flex-direction: column;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+        .header {
+            background-color: #2C3E50;
+            color: white;
+            padding: 2em 1em;
+            margin: -3em -3em 2em -3em;
+        }
+        h1 { font-size: 3.5em; margin: 0; text-transform: uppercase; letter-spacing: 2px; }
+        .tagline { font-size: 1.5em; color: #E67E22; font-weight: bold; margin-top: 0.5em; }
+        
+        .workshop-details {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        h2 { font-size: 2.5em; color: #2C3E50; margin-bottom: 0.5em; }
+        .highlight { font-size: 2em; font-weight: bold; color: #E67E22; margin: 1em 0; }
+        
+        .bullets {
+            text-align: left;
+            display: inline-block;
+            margin: 0 auto;
+            font-size: 1.4em;
+        }
+        .bullets li { margin-bottom: 0.8em; }
+
+        .footer {
+            border-top: 5px solid #E67E22;
+            padding-top: 2em;
+            margin-top: 2em;
+        }
+        .phone { font-size: 3em; font-weight: bold; color: #2C3E50; }
+        .web { font-size: 1.5em; color: #7F8C8D; margin-top: 0.5em; }
+
+        @media print {
+            body { background-color: white; }
+            .flyer { box-shadow: none; border-width: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="flyer">
+    <div class="header">
+        <h1>Technology Simplified</h1>
+        <div class="tagline">Patient Help for the Modern World</div>
+    </div>
+
+    <div class="workshop-details">
+        <h2>Join Our Upcoming Workshop</h2>
+        <div class="highlight">"Smartphone Basics & Online Safety"</div>
+        
+        <ul class="bullets">
+            <li>Learn to text and share photos with family</li>
+            <li>How to spot and block "scam" calls</li>
+            <li>Making the most of your iPad or Tablet</li>
+            <li>Manage your passwords with ease</li>
+        </ul>
+
+        <div style="margin-top: 2em; font-size: 1.5em; font-style: italic;">
+            "No question is too small. We go at your pace."
+        </div>
+    </div>
+
+    <div class="footer">
+        <div style="font-size: 1.2em; margin-bottom: 0.5em;">Call to reserve your spot:</div>
+        <div class="phone">(555) 123-4567</div>
+        <div class="web">www.silverlinkcoaching.com</div>
+    </div>
+</div>
+
+</body>
+</html>

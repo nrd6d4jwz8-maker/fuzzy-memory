@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Referral Card | SilverLink Coaching</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2em;
+        }
+        .card {
+            background-color: white;
+            width: 3.5in;
+            height: 2in;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            margin-bottom: 2em;
+            padding: 1.5em;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            text-align: center;
+            border: 1px solid #ddd;
+            position: relative;
+            overflow: hidden;
+        }
+        .card-front {
+            background-color: #2C3E50;
+            color: white;
+        }
+        .card-back {
+            background-color: white;
+            color: #1A1A1A;
+            border: 2px solid #2C3E50;
+        }
+        .logo-small {
+            font-weight: bold;
+            color: #E67E22;
+            margin-bottom: 0.5em;
+        }
+        h2 { margin: 0; font-size: 1.4em; }
+        p { margin: 0.5em 0; font-size: 0.9em; }
+        .referral-line {
+            border-bottom: 1px solid #1A1A1A;
+            margin-top: 1em;
+            height: 1.2em;
+        }
+        .discount {
+            font-weight: bold;
+            color: #E67E22;
+            font-size: 1.1em;
+        }
+        @media print {
+            body { background-color: white; padding: 0; }
+            .card { box-shadow: none; border: 1px solid #000; break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+<p><em>Standard Business Card Size (3.5" x 2")</em></p>
+
+<!-- FRONT -->
+<div class="card card-front">
+    <div class="logo-small">SilverLink Coaching</div>
+    <h2>Give a friend the gift of confidence.</h2>
+    <p>Patient technology help for seniors.</p>
+</div>
+
+<!-- BACK -->
+<div class="card card-back">
+    <div class="discount">$20 OFF YOUR FIRST STARTER PACKAGE</div>
+    <p>Give this card to a friend!</p>
+    <div style="text-align: left; margin-top: 10px;">
+        <small>Referral Name:</small>
+        <div class="referral-line"></div>
+    </div>
+    <p style="font-size: 0.75em; margin-top: 10px;">Learning is better with friends. Refer a neighbor and your next session is on us!</p>
+    <p style="font-size: 0.75em; font-weight: bold;">Call (555) 123-4567 to book.</p>
+</div>
+
+</body>
+</html>
