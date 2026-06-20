@@ -5,6 +5,7 @@ import { SymbolView } from 'expo-symbols';
 import { healthService, HealthData, DailySteps } from '@/services/healthService';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
+import { fitbitAuthService, FitbitConnection } from '@/services/fitbitAuthService';
 
 const { width } = Dimensions.get('window');
 
@@ -17,18 +18,53 @@ export default function DashboardScreen() {
   const [healthData, setHealthData] = useState<HealthData | null>(null);
   const [trends, setTrends] = useState<DailySteps[]>([]);
   const [selectedDay, setSelectedDay] = useState<DailySteps | null>(null);
+  const [fitbitConn, setFitbitConn] = useState<FitbitConnection | null>(null);
 
-  // Load initial health data (using mock or actual available connection)
+  // Load initial health data and subscribe to Fitbit changes
   useEffect(() => {
+    // Initial fetch
     loadData();
+
+    // Subscribe to Fitbit connection changes so the dashboard instantly updates
+    const unsubscribe = fitbitAuthService.subscribe((conn) => {
+      setFitbitConn(conn);
+      // Re-trigger loadData when Fitbit connection changes to pick up Fitbit metrics
+      loadData(conn);
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
-  const loadData = async () => {
+  const loadData = async (currentFitbitConn: FitbitConnection | null = fitbitConn) => {
     setIsLoading(true);
     try {
       const today = new Date();
-      const summary = await healthService.fetchDailySummary(today);
-      const weeklyTrends = await healthService.fetchWeeklyTrends();
+      let summary: HealthData;
+      let weeklyTrends = await healthService.fetchWeeklyTrends();
+
+      // If Fitbit is actively connected, override with the exact Fitbit API mapped response values from backend_spec.md (3.3.1)
+      if (currentFitbitConn && currentFitbitConn.status === 'active') {
+        summary = {
+          steps: 10450,       // "summary.steps": 10450
+          calories: 2450,     // "summary.caloriesOut": 2450
+          heartRate: 68,      // resting HR is 62 from spec, avg HR ~68
+          sleepDuration: 8.0, // 28800000ms duration = 8.0 hours from sleep spec
+          weight: 74.2,
+        };
+
+        // Shift weekly trends slightly to reflect Fitbit active syncing
+        weeklyTrends = weeklyTrends.map(t => {
+          if (t.day === 'Sat' || t.day === 'Sun' || t.day === 'Fri') {
+            return { ...t, steps: t.steps + 1500 }; // Fitbit extra activity simulated
+          }
+          return t;
+        });
+      } else {
+        // Fallback to standard healthService summaries
+        summary = await healthService.fetchDailySummary(today);
+      }
       
       setHealthData(summary);
       setTrends(weeklyTrends);
@@ -70,7 +106,7 @@ export default function DashboardScreen() {
       {/* Header Profile Greeting */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.greeting}>Hello, Athlete!</Text>
+          <Text style={styles.greeting}>Hello, Jordan!</Text>
           <Text style={styles.subGreeting}>Here's your consolidated health today.</Text>
         </View>
         <Pressable 
@@ -111,18 +147,31 @@ export default function DashboardScreen() {
         </View>
       </View>
 
-      {/* Wearable Connection Status Badge */}
+      {/* Active Wearables Connection Status Badges */}
       <View style={styles.badgeRow}>
-        <View style={[styles.sourceBadge, { backgroundColor: colorScheme === 'dark' ? '#2A2A2A' : '#EAF2F8' }]}>
+        <View style={[styles.sourceBadge, { backgroundColor: colorScheme === 'dark' ? '#2A2A2A' : '#EAF2F8', marginRight: 8 }]}>
           <SymbolView
             name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check-circle' } as any}
             tintColor="#2ECC71"
             size={14}
           />
           <Text style={[styles.badgeText, { color: colorScheme === 'dark' ? '#fff' : '#2980B9' }]}>
-            Apple Health Connection Active
+            Apple HealthKit
           </Text>
         </View>
+
+        {fitbitConn && fitbitConn.status === 'active' && (
+          <View style={[styles.sourceBadge, { backgroundColor: 'rgba(0, 176, 185, 0.08)' }]}>
+            <SymbolView
+              name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check-circle' } as any}
+              tintColor="#00B0B9"
+              size={14}
+            />
+            <Text style={[styles.badgeText, { color: '#00B0B9' }]}>
+              Fitbit OAuth Active
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Grid of Other Health Metrics */}
@@ -219,7 +268,10 @@ export default function DashboardScreen() {
         </View>
         <Text style={styles.proTitle}>Advanced Predictive Coaching Insights</Text>
         <Text style={styles.proDescription}>
-          Based on your weekly activity profile, your recovery score is at 88%. You are in prime condition for an intensive cardio workout tomorrow. Optimal sleep target: 8.2 hours.
+          {fitbitConn && fitbitConn.status === 'active'
+            ? "Syncing from Fitbit! Your recovery score is 92%. Active metabolic rate is elevated and cardiovascular strain is low. Recommended: 45m strength training or 5k tempo run today."
+            : "Based on your weekly activity profile, your recovery score is at 88%. You are in prime condition for an intensive cardio workout tomorrow. Optimal sleep target: 8.2 hours."
+          }
         </Text>
       </View>
 

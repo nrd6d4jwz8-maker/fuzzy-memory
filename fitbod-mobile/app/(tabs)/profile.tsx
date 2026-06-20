@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { StyleSheet, ScrollView, Image, Switch, Pressable, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, ScrollView, Image, Switch, Pressable, Alert, Platform, ActivityIndicator } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import { SymbolView } from 'expo-symbols';
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
+import { fitbitAuthService, FitbitConnection } from '@/services/fitbitAuthService';
+import * as Linking from 'expo-linking';
 
 export default function ProfileScreen() {
   const colorScheme = useColorScheme() ?? 'light';
@@ -21,11 +23,103 @@ export default function ProfileScreen() {
     samsung: false,
   });
 
-  const toggleConnection = (key: keyof typeof connections, name: string) => {
+  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+  const [fitbitConn, setFitbitConn] = useState<FitbitConnection | null>(null);
+
+  // Subscribe to Fitbit connection changes
+  useEffect(() => {
+    const unsubscribe = fitbitAuthService.subscribe((conn) => {
+      setFitbitConn(conn);
+      setConnections(prev => ({
+        ...prev,
+        fitbit: conn !== null && conn.status === 'active'
+      }));
+    });
+
+    // Set up deep linking listener for OAuth redirect handling
+    const handleDeepLink = (event: { url: string }) => {
+      console.log('[ProfileScreen] Deep link event caught:', event.url);
+      if (event.url.includes('oauth/fitbit/callback')) {
+        setIsAuthenticating(true);
+        fitbitAuthService.handleRedirect(event.url).then(() => {
+          setIsAuthenticating(false);
+          Alert.alert("Success", "Your Fitbit account has been linked successfully via OAuth 2.0 with PKCE!", [{ text: "Awesome" }]);
+        });
+      }
+    };
+
+    const subscription = Linking.addEventListener('url', handleDeepLink);
+
+    // Parse initial URL if app opened from deep link
+    Linking.getInitialURL().then(url => {
+      if (url && url.includes('oauth/fitbit/callback')) {
+        setIsAuthenticating(true);
+        fitbitAuthService.handleRedirect(url).then(() => {
+          setIsAuthenticating(false);
+        });
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+  }, []);
+
+  const toggleConnection = async (key: keyof typeof connections, name: string) => {
+    if (key === 'fitbit') {
+      if (fitbitConn && fitbitConn.status === 'active') {
+        // Disconnect
+        fitbitAuthService.disconnect();
+        Alert.alert("Disconnected", "Fitbit connection revoked.", [{ text: "OK" }]);
+      } else {
+        // Connect Fitbit via OAuth
+        setIsAuthenticating(true);
+        const conn = await fitbitAuthService.initiateAuth();
+        setIsAuthenticating(false);
+        if (conn) {
+          Alert.alert("Connected", "Successfully authenticated Fitbit!", [{ text: "OK" }]);
+        }
+      }
+      return;
+    }
+
     setConnections(prev => {
       const updated = { ...prev, [key]: !prev[key] };
       return updated;
     });
+  };
+
+  const simulateFitbitCallback = async () => {
+    setIsAuthenticating(true);
+    // Construct a simulated callback URL complete with mock code and state
+    const simulatedRedirectUrl = Linking.createURL('oauth/fitbit/callback', {
+      queryParams: {
+        code: 'simulated_fitbit_oauth_auth_code_9831412_pkce',
+        state: 'fitbod_simulated_session_state'
+      }
+    });
+
+    console.log('[ProfileScreen] Simulating callback redirect URL:', simulatedRedirectUrl);
+    
+    setTimeout(async () => {
+      const conn = await fitbitAuthService.handleRedirect(simulatedRedirectUrl);
+      setIsAuthenticating(false);
+      if (conn) {
+        if (Platform.OS === 'web') {
+          console.log('[ProfileScreen] Web: Fitbit successfully linked!');
+        } else {
+          Alert.alert(
+            "OAuth Flow Simulated!",
+            "Redirect received and handled successfully.\n\n" +
+            "1. Verified PKCE State\n" +
+            "2. Exchanged Code for Access Tokens (8 hour duration)\n" +
+            "3. Established secure active Fitbit Connection sync profile.",
+            [{ text: "Great!" }]
+          );
+        }
+      }
+    }, 1200);
   };
 
   const handleUpgrade = () => {
@@ -124,6 +218,13 @@ export default function ProfileScreen() {
         <Text style={styles.sectionTitle}>Connected Wearables</Text>
         <Text style={styles.sectionSubtitle}>Toggle which wearable devices feed health data into your dashboard.</Text>
 
+        {isAuthenticating && (
+          <View style={styles.authLoadingRow}>
+            <ActivityIndicator size="small" color="#FF5E62" />
+            <Text style={styles.authLoadingText}>Authorizing Fitbit Connection...</Text>
+          </View>
+        )}
+
         {/* Apple HealthKit */}
         <View style={[styles.wearableRow, { backgroundColor: colorScheme === 'dark' ? '#1E1E1E' : '#FFF' }]}>
           <View style={styles.wearableInfo}>
@@ -160,6 +261,32 @@ export default function ProfileScreen() {
           />
         </View>
 
+        {/* Fitbit with OAuth Connect Button */}
+        <View style={[styles.wearableRow, { backgroundColor: colorScheme === 'dark' ? '#1E1E1E' : '#FFF' }]}>
+          <View style={styles.wearableInfo}>
+            <SymbolView name={{ ios: 'square.grid.3x3.topleft.filled', android: 'grid_view', web: 'grid' } as any} tintColor="#00B0B9" size={24} />
+            <View style={styles.wearableTextContainer}>
+              <Text style={styles.wearableName}>Fitbit (OAuth 2.0 + PKCE)</Text>
+              <Text style={[styles.wearableStatus, connections.fitbit && { color: '#00B0B9', fontWeight: 'bold' }]}>
+                {connections.fitbit ? 'Connected (Synced)' : 'Disconnected (Tap to Connect)'}
+              </Text>
+            </View>
+          </View>
+          <Switch
+            value={connections.fitbit}
+            onValueChange={() => toggleConnection('fitbit', 'Fitbit')}
+            trackColor={{ false: '#767577', true: '#00B0B9' }}
+          />
+        </View>
+
+        {/* Interactive Callback Simulator helper for Testers */}
+        {!connections.fitbit && (
+          <Pressable style={styles.simulatorButton} onPress={simulateFitbitCallback}>
+            <SymbolView name={{ ios: 'link.badge.plus', android: 'link', web: 'link' } as any} tintColor="#00B0B9" size={16} />
+            <Text style={styles.simulatorButtonText}>Simulate Fitbit OAuth Callback Redirect</Text>
+          </Pressable>
+        )}
+
         {/* Garmin */}
         <View style={[styles.wearableRow, { backgroundColor: colorScheme === 'dark' ? '#1E1E1E' : '#FFF' }]}>
           <View style={styles.wearableInfo}>
@@ -175,24 +302,6 @@ export default function ProfileScreen() {
             value={connections.garmin}
             onValueChange={() => toggleConnection('garmin', 'Garmin')}
             trackColor={{ false: '#767577', true: '#00509D' }}
-          />
-        </View>
-
-        {/* Fitbit */}
-        <View style={[styles.wearableRow, { backgroundColor: colorScheme === 'dark' ? '#1E1E1E' : '#FFF' }]}>
-          <View style={styles.wearableInfo}>
-            <SymbolView name={{ ios: 'square.grid.3x3.topleft.filled', android: 'grid_view', web: 'grid' } as any} tintColor="#00B0B9" size={24} />
-            <View style={styles.wearableTextContainer}>
-              <Text style={styles.wearableName}>Fitbit</Text>
-              <Text style={styles.wearableStatus}>
-                {connections.fitbit ? 'Active' : 'Disconnected'}
-              </Text>
-            </View>
-          </View>
-          <Switch
-            value={connections.fitbit}
-            onValueChange={() => toggleConnection('fitbit', 'Fitbit')}
-            trackColor={{ false: '#767577', true: '#00B0B9' }}
           />
         </View>
 
@@ -382,6 +491,20 @@ const styles = StyleSheet.create({
     opacity: 0.5,
     marginBottom: 16,
   },
+  authLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 94, 98, 0.08)',
+    marginBottom: 12,
+  },
+  authLoadingText: {
+    marginLeft: 10,
+    fontSize: 12,
+    color: '#FF5E62',
+    fontWeight: 'bold',
+  },
   wearableRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -412,5 +535,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     opacity: 0.5,
     marginTop: 2,
+  },
+  simulatorButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#00B0B9',
+    backgroundColor: 'rgba(0, 176, 185, 0.04)',
+    marginBottom: 16,
+  },
+  simulatorButtonText: {
+    marginLeft: 8,
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: '#00B0B9',
   },
 });
